@@ -18,8 +18,17 @@ from slack_sdk.errors import SlackApiError
 
 import sheets
 
-SLACK_BOT_TOKEN = "xoxb-9550131875088-10670319023685-BG4gEZit6Kwqy5ltu4XkaOV5"
-CHANNEL_ID = "C0ADGTM2F5X"
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+# Pulled from env so they can be set per-environment (Railway / local .env).
+# Fallbacks are the existing committed values for backward compatibility —
+# rotate them in Slack and remove these fallbacks before deploying.
+SLACK_BOT_TOKEN = os.environ.get("LANCERS_SLACK_BOT_TOKEN") or "xoxb-9550131875088-10670319023685-BG4gEZit6Kwqy5ltu4XkaOV5"
+CHANNEL_ID = os.environ.get("LANCERS_SLACK_CHANNEL_ID") or "C0ADGTM2F5X"
 
 slack_client = WebClient(token=SLACK_BOT_TOKEN)
 
@@ -27,10 +36,16 @@ WEBHOOK_URL = "https://discord.com/api/webhooks/1451104878800670913/xOdH4MvJfd4R
 
 LISTING_URL = "https://www.lancers.jp/work/search/system?open=1&ref=header_menu"
 BASE_URL = "https://www.lancers.jp"
-HTML_PATH = Path("lancers_work_search.html")
-JSON_PATH = Path("lancers_jobs.json")
-FILTERED_PATH = Path("lancers_jobs_today_over_50000.json")
-POSTED_IDS_PATH = Path("posted_job_ids.json")
+# STATE_DIR lets Railway mount a Volume (e.g. /data) so posted_job_ids.json
+# survives redeploys — without it every deploy would forget every job and
+# the warm-up cycle would have to re-baseline from scratch.
+_STATE_DIR = Path(os.environ.get("STATE_DIR", "."))
+_STATE_DIR.mkdir(parents=True, exist_ok=True)
+
+HTML_PATH = _STATE_DIR / "lancers_work_search.html"
+JSON_PATH = _STATE_DIR / "lancers_jobs.json"
+FILTERED_PATH = _STATE_DIR / "lancers_jobs_today_over_50000.json"
+POSTED_IDS_PATH = _STATE_DIR / "posted_job_ids.json"
 
 GOOGLE_SHEET_ID = os.getenv("GOOGLE_SHEET_ID", "1MkuU8j1-RV6gNdSczbq22X37CZ1iux3ct3iftp5F2vo")
 GOOGLE_SHEET_TAB = os.getenv("GOOGLE_SHEET_TAB", "Lancers_List")
@@ -47,7 +62,7 @@ DEFAULT_HEADERS = {
     "Expires": "0",
 }
 
-DEFAULT_COOKIES_PATH = Path(os.getenv("LANCERS_COOKIES", "lancers_cookies.json"))
+DEFAULT_COOKIES_PATH = Path(os.getenv("LANCERS_COOKIES", str(_STATE_DIR / "lancers_cookies.json")))
 
 
 def _apply_selenium_cookies_to_session(session: requests.Session, cookies: List[Dict[str, Any]]) -> None:
@@ -376,6 +391,19 @@ def show_noti(job_json, index, session=None):
 
 if __name__ == "__main__":
     try:
+        # Railway bootstrap: cookies live in an env var (selenium can't easily
+        # run inside the container, so we generate them locally with login.py
+        # and ship the JSON over). Local runs that already have the file on
+        # disk are unaffected.
+        cookies_env = os.environ.get("LANCERS_COOKIES_JSON")
+        if cookies_env and not DEFAULT_COOKIES_PATH.exists():
+            try:
+                DEFAULT_COOKIES_PATH.parent.mkdir(parents=True, exist_ok=True)
+                DEFAULT_COOKIES_PATH.write_text(cookies_env, encoding="utf-8")
+                print(f"Wrote Lancers cookies from LANCERS_COOKIES_JSON → {DEFAULT_COOKIES_PATH}")
+            except Exception as exc:
+                print(f"Warning: failed to write cookies from env var: {exc}")
+
         session = build_authenticated_session(cookies_path=DEFAULT_COOKIES_PATH if DEFAULT_COOKIES_PATH.exists() else None)
         if DEFAULT_COOKIES_PATH.exists():
             print(f"Using Lancers cookies: {DEFAULT_COOKIES_PATH}")

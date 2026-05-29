@@ -1,0 +1,6 @@
+requests>=2.31,<3
+beautifulsoup4>=4.12,<5
+slack-sdk>=3.27,<4
+gspread>=6.0,<7
+google-auth>=2.30,<3
+python-dotenv>=1.0,<2

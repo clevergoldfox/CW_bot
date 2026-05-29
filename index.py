@@ -1,3 +1,4 @@
+import os
 import requests
 import json
 import re
@@ -12,8 +13,17 @@ from get_bid import get_bid
 
 import sheets
 
-SLACK_BOT_TOKEN = "xoxb-9550131875088-10437907872661-5Q6WrFHd5lHkH7VZiMQUiDlA"
-CHANNEL_ID = "C0ACHPMNU4F"
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+# Pulled from env so they can be set per-environment (Railway / local .env).
+# Fallbacks are the existing committed values for backward compatibility —
+# rotate them in Slack and remove these fallbacks before deploying.
+SLACK_BOT_TOKEN = os.environ.get("CW_SLACK_BOT_TOKEN") or "xoxb-9550131875088-10437907872661-5Q6WrFHd5lHkH7VZiMQUiDlA"
+CHANNEL_ID = os.environ.get("CW_SLACK_CHANNEL_ID") or "C0ACHPMNU4F"
 
 slack_client = WebClient(token=SLACK_BOT_TOKEN)
 

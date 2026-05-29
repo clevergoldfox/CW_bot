@@ -6,13 +6,20 @@ broken/expired service account never stops the Slack notifications.
 """
 
 import datetime
+import json
+import os
 import re
 from pathlib import Path
 
 ROW_HEIGHT_PX = 50
 
-SPREADSHEET_ID = "1-PL8BvUVVczQ86XJY_e3wm8BMHs3fU4AzBeoI6Yryvk"
-SERVICE_ACCOUNT_FILE = Path("service_account.json")
+SPREADSHEET_ID = os.environ.get(
+    "GOOGLE_SHEET_ID",
+    "1-PL8BvUVVczQ86XJY_e3wm8BMHs3fU4AzBeoI6Yryvk",
+)
+SERVICE_ACCOUNT_FILE = Path(
+    os.environ.get("GOOGLE_SERVICE_ACCOUNT_FILE", "service_account.json")
+)
 
 # gid of each tab inside the spreadsheet (from the sheet URLs).
 CROWDWORKS_GID = 0
@@ -39,14 +46,25 @@ def _get_spreadsheet():
         _disabled = True
         return None
 
-    if not SERVICE_ACCOUNT_FILE.exists():
-        print(f"Google Sheets logging disabled (no credentials at {SERVICE_ACCOUNT_FILE}).")
-        _disabled = True
-        return None
+    scopes = ["https://www.googleapis.com/auth/spreadsheets"]
+    env_json = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON")
 
     try:
-        scopes = ["https://www.googleapis.com/auth/spreadsheets"]
-        creds = Credentials.from_service_account_file(str(SERVICE_ACCOUNT_FILE), scopes=scopes)
+        if env_json:
+            # Railway / Vercel-style: credentials live in an env var rather than a file.
+            info = json.loads(env_json)
+            creds = Credentials.from_service_account_info(info, scopes=scopes)
+        elif SERVICE_ACCOUNT_FILE.exists():
+            creds = Credentials.from_service_account_file(
+                str(SERVICE_ACCOUNT_FILE), scopes=scopes
+            )
+        else:
+            print(
+                "Google Sheets logging disabled (set GOOGLE_SERVICE_ACCOUNT_JSON "
+                f"or place credentials at {SERVICE_ACCOUNT_FILE})."
+            )
+            _disabled = True
+            return None
         _spreadsheet = gspread.authorize(creds).open_by_key(SPREADSHEET_ID)
     except Exception as exc:
         print(f"Google Sheets logging disabled (auth/open failed): {exc}")
