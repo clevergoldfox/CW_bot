@@ -17,6 +17,7 @@ from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 
 import sheets
+import health
 
 try:
     from dotenv import load_dotenv
@@ -390,6 +391,7 @@ def show_noti(job_json, index, session=None):
         print(f"Sheet logging error: {exc}")
 
 if __name__ == "__main__":
+    health.start("lancers", int(os.environ.get("LANCERS_PORT", "8001")))
     try:
         # Railway bootstrap: cookies live in an env var (selenium can't easily
         # run inside the container, so we generate them locally with login.py
@@ -422,6 +424,7 @@ if __name__ == "__main__":
                 duration += pre_duration
                 start = time.time()
                 idx = i % len(categories)
+                health.touch(iteration=i, category=categories[idx])
                 if categories[idx] == 'system':
                     print()
                     print()

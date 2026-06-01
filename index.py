@@ -12,6 +12,7 @@ from slack_sdk.errors import SlackApiError
 from get_bid import get_bid
 
 import sheets
+import health
 
 try:
     from dotenv import load_dotenv
@@ -273,6 +274,7 @@ def show_noti(job_json, index):
 if __name__ == "__main__":
     print(datetime.now().strftime('%Y-%m-%d'))
     # show_noti({'id': 12861298, 'title': 'Test', 'status': 'released', 'expired_on': '2026-01-20', 'last_released_at': '2026-01-20T15:45:06+09:00', 'payment': {'payment_type': 'fixed', 'min_budget': 50000, 'max_budget': 100000}, 'num_contracts': 0, 'project_contract_hope_number': 0, 'num_application_conditions': 0, 'user_id': 12861298, 'username': 'ハッシュタグエンジニアリング', 'is_employer_certification': False}, 226)
+    health.start("crowdworks", int(os.environ.get("CW_PORT", "8000")))
     try:
         categories = [226, 230, 311, 242] #system, homepage, ai, app
         count = [0, 0, 0, 0]
@@ -285,6 +287,7 @@ if __name__ == "__main__":
             try:
                 duration += pre_duration
                 start = time.time()
+                health.touch(iteration=i)
                 # print(f"Count: {count[i%4]}")
                 if categories[i%4] == 226:
                     print()
